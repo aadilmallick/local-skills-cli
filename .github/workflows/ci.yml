@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Format, lint, typecheck, test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.4
+
+      - name: Check formatting, lint and types
+        run: |
+          deno fmt --check
+          deno lint
+          deno task check
+
+      - name: Run tests
+        run: deno test -A
+
+      - name: Compile and smoke test the native binary
+        run: |
+          deno task compile
+          ./dist/local-skills --version
+          ./dist/local-skills help
