@@ -2,17 +2,6 @@ name: Bootstrap branch
 
 on:
   workflow_dispatch:
-    inputs:
-      part_urls:
-        description: Space separated archive part URLs
-        required: true
-      archive_sha256:
-        description: SHA-256 of the joined archive
-        required: true
-      branch:
-        description: Branch to write
-        required: true
-        default: feat/local-skills-0.1.0
 
 permissions:
   contents: write
@@ -20,17 +9,17 @@ permissions:
 jobs:
   bootstrap:
     runs-on: ubuntu-latest
+    env:
+      BRANCH: feat/local-skills-0.1.0
+      ARCHIVE_SHA256: 753233355de2d5a793aef9efc513b600c1d526ffe66c9ba73fd93e7454c55598
     steps:
       - uses: actions/checkout@v4
       - name: Download and verify archive
-        env:
-          PART_URLS: ${{ inputs.part_urls }}
-          ARCHIVE_SHA256: ${{ inputs.archive_sha256 }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/src /tmp/parts
           i=0
-          for u in $PART_URLS; do
+          for u in https://envs.sh/Dm6I8dIp.bin https://envs.sh/FAIncuTp.bin https://envs.sh/157bFTHH.bin; do
             curl -fsSL --retry 3 "$u" -o "/tmp/parts/part-$i"
             i=$((i+1))
           done
@@ -38,8 +27,6 @@ jobs:
           echo "$ARCHIVE_SHA256  /tmp/src.tar.gz" | sha256sum -c -
           tar -xzf /tmp/src.tar.gz -C /tmp/src
       - name: Commit tree on branch
-        env:
-          BRANCH: ${{ inputs.branch }}
         run: |
           set -euo pipefail
           git checkout --orphan "$BRANCH"
