@@ -1,0 +1,10 @@
+dist/
+node_modules/
+video/out/
+video/build/
+video/node_modules/
+scripts/media/node_modules/
+.DS_Store
+.netlify/
+.ref-openenv/
+*.tmp-*

@@ -1,0 +1,74 @@
+name: Build landing page media
+
+# Renders the launch film and captures the real screenshots, then commits them
+# to main under site/. The Pages workflow deploys the result.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: media
+  cancel-in-progress: false
+
+jobs:
+  media:
+    name: Screenshots and launch film
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            scripts/media/package-lock.json
+            video/package-lock.json
+
+      - name: Install fonts
+        run: sh scripts/media/fonts.sh
+
+      - name: Install capture dependencies
+        working-directory: scripts/media
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Capture screenshots
+        run: node scripts/media/capture.mjs
+
+      - name: Render launch film
+        working-directory: video
+        run: |
+          npm ci --no-audit --no-fund
+          npm run render
+          mkdir -p ../site/video
+          cp out/launch.mp4 ../site/video/launch.mp4
+
+      - name: Check media files
+        run: |
+          ls -l site/screenshots/*.png site/video/launch.mp4
+          if command -v ffprobe >/dev/null 2>&1; then
+            ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate -of default=nw=1 site/video/launch.mp4
+          fi
+
+      - name: Commit media to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/screenshots site/video
+          if git diff --cached --quiet; then
+            echo "No media changes."
+          else
+            git commit -m "chore: update landing page screenshots and launch film"
+            git push origin HEAD:main
+          fi
