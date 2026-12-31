@@ -1,1 +1,51 @@
-placeholder
+name: Bootstrap branch
+
+on:
+  workflow_dispatch:
+    inputs:
+      part_urls:
+        description: Space separated archive part URLs
+        required: true
+      archive_sha256:
+        description: SHA-256 of the joined archive
+        required: true
+      branch:
+        description: Branch to write
+        required: true
+        default: feat/local-skills-0.1.0
+
+permissions:
+  contents: write
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify archive
+        env:
+          PART_URLS: ${{ inputs.part_urls }}
+          ARCHIVE_SHA256: ${{ inputs.archive_sha256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/src /tmp/parts
+          i=0
+          for u in $PART_URLS; do
+            curl -fsSL --retry 3 "$u" -o "/tmp/parts/part-$i"
+            i=$((i+1))
+          done
+          cat /tmp/parts/part-* > /tmp/src.tar.gz
+          echo "$ARCHIVE_SHA256  /tmp/src.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/src.tar.gz -C /tmp/src
+      - name: Commit tree on branch
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          set -euo pipefail
+          git checkout --orphan "$BRANCH"
+          git rm -rf --cached . >/dev/null
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/src/. .
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "feat: local-skills 0.1.0"
+          git push --force origin "HEAD:refs/heads/$BRANCH"
